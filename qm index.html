@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Master App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use the 'Inter' font and custom colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#4f46e5',
+                        'secondary': '#6366f1',
+                        'accent': '#10b981',
+                        'background': '#f9fafb',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { opacity: '0', transform: 'translateX(20px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    },
+                    animation: {
+                        slideIn: 'slideIn 0.3s ease-out',
+                        fadeIn: 'fadeIn 0.5s ease-out',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom CSS for a clean look and responsive sizing */
+        body {
+            background-color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Hide specific screens initially */
+        #quiz-screen, #result-screen {
+            display: none;
+        }
+
+        /* Highlight the active option and indicate correct/wrong */
+        .option-button {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        .option-button:hover:not(.disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .option-button.correct {
+            background-color: #10b981; /* accent color */
+            color: white;
+            animation: fadeIn 0.4s;
+        }
+
+        .option-button.wrong {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            animation: fadeIn 0.4s;
+        }
+        
+        /* Progress bar animation */
+        #timer-bar {
+            transition: width 1s linear;
+        }
+
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div id="app" class="w-full max-w-lg bg-white shadow-2xl rounded-xl overflow-hidden p-6 md:p-10">
+
+        <!-- 1. Home Screen -->
+        <div id="home-screen" class="text-center py-10">
+            <h1 class="text-4xl font-extrabold text-primary mb-4">Quiz Master 🚀</h1>
+            <p class="text-gray-600 mb-8">Test your knowledge with 10 challenging questions. You have 30 seconds per question!</p>
+            <button id="start-button" class="bg-primary text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-secondary transition duration-200 transform hover:scale-105">
+                Start Quiz
+            </button>
+        </div>
+
+        <!-- 2. Quiz Screen -->
+        <div id="quiz-screen">
+            <!-- Header: Score and Timer -->
+            <div class="flex justify-between items-center mb-6">
+                <span id="score-display" class="text-xl font-semibold text-accent">Score: 0</span>
+                <div class="text-right">
+                    <span id="time-left" class="text-3xl font-extrabold text-primary">30</span>
+                    <span class="text-sm text-gray-500">seconds</span>
+                </div>
+            </div>
+
+            <!-- Timer Bar -->
+            <div class="w-full bg-gray-200 rounded-full h-2.5 mb-8">
+                <div id="timer-bar" class="bg-primary h-2.5 rounded-full" style="width: 100%"></div>
+            </div>
+
+            <!-- Question Area -->
+            <div class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8 min-h-32 flex items-center">
+                <p id="question-text" class="text-xl font-medium text-gray-800 animate-slideIn">
+                    <!-- Question text will be inserted here -->
+                </p>
+            </div>
+
+            <!-- Options Area -->
+            <div id="options-container" class="space-y-4">
+                <!-- Option buttons will be inserted here -->
+            </div>
+            
+            <button id="next-button" class="mt-8 w-full bg-accent text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-emerald-600 transition duration-200" style="display: none;">
+                Next Question
+            </button>
+        </div>
+
+        <!-- 3. Result Screen -->
+        <div id="result-screen" class="text-center py-10 animate-fadeIn">
+            <h2 class="text-4xl font-extrabold text-primary mb-4">Quiz Complete! 🎉</h2>
+            <div class="bg-secondary text-white p-8 rounded-xl shadow-lg mb-8">
+                <p class="text-lg font-medium">Your Final Score:</p>
+                <p id="final-score" class="text-6xl font-black mt-2">--/--</p>
+            </div>
+            
+            <p id="result-message" class="text-xl text-gray-700 mb-8 font-semibold">
+                <!-- Performance message goes here -->
+            </p>
+
+            <button id="restart-button" class="bg-primary text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-secondary transition duration-200 transform hover:scale-105">
+                Try Again
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // Use a simple JSON array to store the quiz questions
+        const quizQuestions = [
+            {
+                question: "What does HTML stand for?",
+                options: ["Hyper Text Markup Language", "High Tech Modern Language", "Home Tool Markup Language", "Hyperlink and Text Management"],
+                answer: "Hyper Text Markup Language"
+            },
+            {
+                question: "Which CSS property is used to control the spacing between elements?",
+                options: ["padding", "margin", "border", "spacing"],
+                answer: "margin"
+            },
+            {
+                question: "Which method is used to write text into an HTML element with a given ID?",
+                options: ["document.getElementById().value", "document.getElementById().innerHTML", "document.write()", "document.querySelector().text"],
+                answer: "document.getElementById().innerHTML"
+            },
+            {
+                question: "What keyword is used to declare a constant in JavaScript?",
+                options: ["var", "let", "const", "static"],
+                answer: "const"
+            },
+            {
+                question: "What is the result of '5' + 2 in JavaScript?",
+                options: ["7", "52", "Error", "NaN"],
+                answer: "52"
+            },
+            {
+                question: "Which of the following is NOT a fundamental concept of OOP?",
+                options: ["Inheritance", "Polymorphism", "Compilation", "Encapsulation"],
+                answer: "Compilation"
+            },
+            {
+                question: "Which tag is used to define an image in HTML?",
+                options: ["<picture>", "<image>", "<img>", "<src>"],
+                answer: "<img>"
+            },
+            {
+                question: "In Python, which built-in function is used to print output to the console?",
+                options: ["display()", "write()", "console.log()", "print()"],
+                answer: "print()"
+            },
+            {
+                question: "What does API stand for?",
+                options: ["Application Program Interface", "Advanced Protocol Integration", "Automated Process Instruction", "All Purpose Interface"],
+                answer: "Application Program Interface"
+            },
+            {
+                question: "Which is the correct way to link an external JavaScript file?",
+                options: ["<script href='file.js'>", "<link src='file.js'>", "<script src='file.js'>", "<js src='file.js'>"],
+                answer: "<script src='file.js'>"
+            }
+        ];
+
+        // --- Game State Variables ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let timerInterval;
+        const totalTime = 30; // Time per question in seconds
+        let timeLeft = totalTime;
+
+        // --- DOM Elements ---
+        const homeScreen = document.getElementById('home-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        
+        const startButton = document.getElementById('start-button');
+        const restartButton = document.getElementById('restart-button');
+        const nextButton = document.getElementById('next-button');
+
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const timeLeftDisplay = document.getElementById('time-left');
+        const timerBar = document.getElementById('timer-bar');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const resultMessage = document.getElementById('result-message');
+
+
+        // --- Utility Functions ---
+
+        // Function to reset game state and hide all screens
+        function resetGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            scoreDisplay.textContent = `Score: 0`;
+            clearInterval(timerInterval);
+            homeScreen.style.display = 'block';
+            quizScreen.style.display = 'none';
+            resultScreen.style.display = 'none';
+        }
+
+        // Function to start the timer
+        function startTimer() {
+            timeLeft = totalTime;
+            timeLeftDisplay.textContent = timeLeft;
+            timerBar.style.width = '100%';
+            timerBar.classList.remove('bg-yellow-500', 'bg-red-500');
+            timerBar.classList.add('bg-primary');
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timeLeftDisplay.textContent = timeLeft;
+                timerBar.style.width = `${(timeLeft / totalTime) * 100}%`;
+
+                if (timeLeft <= 5 && timeLeft > 0) {
+                    timerBar.classList.remove('bg-primary');
+                    timerBar.classList.add('bg-yellow-500');
+                } else if (timeLeft === 0) {
+                    timerBar.classList.remove('bg-yellow-500');
+                    timerBar.classList.add('bg-red-500');
+                    clearInterval(timerInterval);
+                    handleAnswer(null, true); // Time's up
+                }
+            }, 1000);
+        }
+
+        // Function to display the current question
+        function displayQuestion() {
+            if (currentQuestionIndex >= quizQuestions.length) {
+                showResults();
+                return;
+            }
+
+            const currentQ = quizQuestions[currentQuestionIndex];
+            
+            // Apply animation for the question text
+            questionText.classList.remove('animate-slideIn');
+            // This is a common trick to restart CSS animations
+            void questionText.offsetWidth; 
+            questionText.classList.add('animate-slideIn');
+            
+            questionText.textContent = `${currentQuestionIndex + 1}. ${currentQ.question}`;
+            optionsContainer.innerHTML = '';
+            nextButton.style.display = 'none';
+
+            // Create option buttons
+            currentQ.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'option-button w-full text-left p-4 bg-white border border-gray-300 rounded-lg shadow-sm text-gray-700 font-medium hover:bg-gray-50';
+                button.onclick = () => handleAnswer(option, false);
+                optionsContainer.appendChild(button);
+            });
+
+            startTimer();
+        }
+
+        // Function to handle answer selection and validation
+        function handleAnswer(selectedOption, isTimeUp) {
+            clearInterval(timerInterval);
+            nextButton.style.display = 'block';
+
+            const currentQ = quizQuestions[currentQuestionIndex];
+            const correctOption = currentQ.answer;
+            let isCorrect = false;
+
+            // Disable all buttons and mark them as disabled
+            const optionButtons = optionsContainer.querySelectorAll('.option-button');
+            optionButtons.forEach(btn => {
+                btn.classList.add('disabled');
+                btn.onclick = null;
+                
+                if (btn.textContent === correctOption) {
+                    btn.classList.add('correct', 'shadow-lg');
+                }
+
+                if (btn.textContent === selectedOption) {
+                    if (selectedOption === correctOption) {
+                        isCorrect = true;
+                        score++;
+                        scoreDisplay.textContent = `Score: ${score}`;
+                    } else {
+                        btn.classList.add('wrong', 'shadow-lg');
+                    }
+                }
+            });
+
+            if (isTimeUp) {
+                // If time is up, show message and mark the correct answer
+                questionText.textContent = "Time's up! The correct answer was highlighted.";
+            } else if (!isCorrect) {
+                // If incorrect, add an error message to the question box (temporarily)
+                questionText.textContent = `Wrong! The correct answer was highlighted above.`;
+            } else if (isCorrect) {
+                questionText.textContent = `Correct! Well done!`;
+            }
+        }
+        
+        // Function to move to the next question
+        function nextQuestion() {
+            currentQuestionIndex++;
+            // Restore the original question text style for the next question
+            questionText.classList.remove('text-red-600', 'text-green-600');
+            displayQuestion();
+        }
+
+
+        // Function to display the final results
+        function showResults() {
+            clearInterval(timerInterval);
+            quizScreen.style.display = 'none';
+            resultScreen.style.display = 'block';
+
+            finalScoreDisplay.textContent = `${score} / ${quizQuestions.length}`;
+            let message = "";
+            const percentage = (score / quizQuestions.length) * 100;
+
+            if (percentage === 100) {
+                message = "A perfect score! You are a true Quiz Master! 🥇";
+                finalScoreDisplay.classList.add('text-accent');
+            } else if (percentage >= 70) {
+                message = "Excellent work! You have strong knowledge in this area. Keep practicing! 💪";
+                finalScoreDisplay.classList.add('text-green-500');
+            } else if (percentage >= 40) {
+                message = "Good effort! You've got the basics, but there's room to grow. 👍";
+                finalScoreDisplay.classList.add('text-yellow-500');
+            } else {
+                message = "Keep pushing forward! Review the fundamentals and try again. You'll get there! 📚";
+                finalScoreDisplay.classList.add('text-red-500');
+            }
+
+            resultMessage.textContent = message;
+        }
+
+
+        // --- Event Listeners ---
+        
+        startButton.addEventListener('click', () => {
+            homeScreen.style.display = 'none';
+            quizScreen.style.display = 'block';
+            displayQuestion();
+        });
+
+        nextButton.addEventListener('click', nextQuestion);
+        
+        restartButton.addEventListener('click', resetGame);
+
+        // Initialize the app on load
+        resetGame();
+
+    </script>
+</body>
+</html>
